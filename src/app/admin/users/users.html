@@ -1,0 +1,104 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Users</h1>
+    <p class="text-slate-500 text-sm mt-1">Manage all registered users</p>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 shadow-sm">
+    <input pInputText [(ngModel)]="searchTerm" placeholder="Search name or email…" class="flex-1 min-w-48" />
+    <p-select [options]="roleOptions" [(ngModel)]="filterRole" optionLabel="label" optionValue="value" placeholder="Role" styleClass="w-36"></p-select>
+    <p-select [options]="activeOptions" [(ngModel)]="filterActive" optionLabel="label" optionValue="value" placeholder="Status" styleClass="w-36"></p-select>
+    <button pButton label="Search" icon="pi pi-search" (click)="page=1; load()"></button>
+    <button pButton label="Reset" icon="pi pi-refresh" severity="secondary" (click)="searchTerm=''; filterRole=''; filterActive=null; page=1; load()"></button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <p-table
+      [value]="users()"
+      [lazy]="true"
+      [loading]="loading()"
+      [totalRecords]="total()"
+      [paginator]="true"
+      [rows]="pageSize"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      (onLazyLoad)="onPage($any($event))"
+      dataKey="id"
+      styleClass="p-datatable-sm"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>City</th>
+          <th>Status</th>
+          <th>Joined</th>
+          <th class="w-36">Actions</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-user>
+        <tr class="hover:bg-slate-50 cursor-pointer" (click)="openDetail(user)">
+          <td class="font-medium text-slate-800">{{ user.fullName }}</td>
+          <td class="text-slate-600 text-sm">{{ user.email }}</td>
+          <td><p-tag [value]="user.role" [severity]="roleSeverity(user.role)"></p-tag></td>
+          <td class="text-slate-600 text-sm">{{ user.cityName || '—' }}</td>
+          <td>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full"
+              [class.bg-green-100]="user.isActive" [class.text-green-700]="user.isActive"
+              [class.bg-red-100]="!user.isActive" [class.text-red-700]="!user.isActive">
+              <span class="w-1.5 h-1.5 rounded-full" [class.bg-green-500]="user.isActive" [class.bg-red-500]="!user.isActive"></span>
+              {{ user.isActive ? 'Active' : 'Inactive' }}
+            </span>
+          </td>
+          <td class="text-slate-500 text-sm">{{ user.createdAt | date:'mediumDate' }}</td>
+          <td (click)="$event.stopPropagation()">
+            <div class="flex gap-1">
+              <button pButton [icon]="user.isActive ? 'pi pi-ban' : 'pi pi-check'" [severity]="user.isActive ? 'warn' : 'success'"
+                size="small" [text]="true" [rounded]="true" (click)="toggleActive(user)" [pTooltip]="user.isActive ? 'Deactivate' : 'Activate'"></button>
+              <button pButton icon="pi pi-trash" severity="danger" size="small" [text]="true" [rounded]="true"
+                (click)="confirmDelete(user)" pTooltip="Delete"></button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr><td colspan="7" class="text-center text-slate-400 py-10">No users found</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>
+
+<!-- Detail Dialog -->
+<p-dialog [(visible)]="detailVisible" header="User Details" [modal]="true" [style]="{width: '600px'}" [draggable]="false">
+  @if (detailLoading()) {
+    <div class="space-y-3"><p-skeleton height="2rem"></p-skeleton><p-skeleton height="2rem"></p-skeleton><p-skeleton height="2rem"></p-skeleton></div>
+  } @else if (detail()) {
+    <div class="space-y-4 text-sm">
+      <div class="grid grid-cols-2 gap-4">
+        <div><span class="text-slate-500">Full Name</span><p class="font-semibold text-slate-800">{{ detail()!.fullName }}</p></div>
+        <div><span class="text-slate-500">Email</span><p class="font-semibold text-slate-800">{{ detail()!.email }}</p></div>
+        <div><span class="text-slate-500">Phone</span><p class="font-semibold text-slate-800">{{ detail()!.phone || '—' }}</p></div>
+        <div><span class="text-slate-500">Role</span><p><p-tag [value]="detail()!.role" [severity]="roleSeverity(detail()!.role)"></p-tag></p></div>
+        <div><span class="text-slate-500">City</span><p class="font-semibold text-slate-800">{{ detail()!.cityName || '—' }}</p></div>
+        <div><span class="text-slate-500">Status</span><p class="font-semibold" [class.text-green-600]="detail()!.isActive" [class.text-red-600]="!detail()!.isActive">{{ detail()!.isActive ? 'Active' : 'Inactive' }}</p></div>
+        <div><span class="text-slate-500">Email Verified</span><p class="font-semibold" [class.text-green-600]="detail()!.isEmailVerified" [class.text-red-600]="!detail()!.isEmailVerified">{{ detail()!.isEmailVerified ? 'Yes' : 'No' }}</p></div>
+        <div><span class="text-slate-500">Has Pro Profile</span><p class="font-semibold text-slate-800">{{ detail()!.hasProProfile ? 'Yes' : 'No' }}</p></div>
+        <div><span class="text-slate-500">Joined</span><p class="font-semibold text-slate-800">{{ detail()!.createdAt | date:'medium' }}</p></div>
+        <div><span class="text-slate-500">Last Seen</span><p class="font-semibold text-slate-800">{{ detail()!.lastSeenAt ? (detail()!.lastSeenAt | date:'medium') : '—' }}</p></div>
+      </div>
+      @if (detail()!.proProfile) {
+        <p-divider></p-divider>
+        <h3 class="font-semibold text-slate-700">Pro Profile</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div><span class="text-slate-500">Title</span><p class="font-semibold text-slate-800">{{ detail()!.proProfile!.title }}</p></div>
+          <div><span class="text-slate-500">Rating</span><p class="font-semibold text-slate-800">{{ detail()!.proProfile!.averageRating | number:'1.1-1' }} ★</p></div>
+          <div><span class="text-slate-500">Total Jobs</span><p class="font-semibold text-slate-800">{{ detail()!.proProfile!.totalJobs }}</p></div>
+          <div><span class="text-slate-500">Verified</span><p class="font-semibold" [class.text-green-600]="detail()!.proProfile!.isVerified">{{ detail()!.proProfile!.isVerified ? 'Yes' : 'No' }}</p></div>
+          <div class="col-span-2"><span class="text-slate-500">Categories</span><p class="font-semibold text-slate-800">{{ detail()!.proProfile!.categories.join(', ') || '—' }}</p></div>
+        </div>
+      }
+    </div>
+  }
+</p-dialog>

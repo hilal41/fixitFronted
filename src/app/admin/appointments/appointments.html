@@ -1,0 +1,112 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Appointments</h1>
+    <p class="text-slate-500 text-sm mt-1">View all bookings and their current status</p>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 shadow-sm">
+    <p-select [options]="statusOptions" [(ngModel)]="filterStatus" optionLabel="label" optionValue="value" placeholder="Status" styleClass="w-40"></p-select>
+    <p-datepicker [(ngModel)]="filterFrom" placeholder="From date" dateFormat="yy-mm-dd" styleClass="w-40"></p-datepicker>
+    <p-datepicker [(ngModel)]="filterTo" placeholder="To date" dateFormat="yy-mm-dd" styleClass="w-40"></p-datepicker>
+    <button pButton label="Apply" icon="pi pi-filter" (click)="page=1; load()"></button>
+    <button pButton label="Reset" icon="pi pi-refresh" severity="secondary" (click)="filterStatus=''; filterFrom=null; filterTo=null; page=1; load()"></button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <p-table
+      [value]="appointments()"
+      [lazy]="true"
+      [loading]="loading()"
+      [totalRecords]="total()"
+      [paginator]="true"
+      [rows]="pageSize"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      (onLazyLoad)="onPage($any($event))"
+      dataKey="id"
+      styleClass="p-datatable-sm"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Booking Ref</th>
+          <th>Customer</th>
+          <th>Professional</th>
+          <th>Category</th>
+          <th>Date</th>
+          <th>Total</th>
+          <th>Status</th>
+          <th class="w-16">View</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-appt>
+        <tr class="hover:bg-slate-50 cursor-pointer" (click)="openDetail(appt)">
+          <td class="font-mono text-xs text-indigo-700 font-medium">{{ appt.bookingRef }}</td>
+          <td class="font-medium text-slate-800">{{ appt.customerName }}</td>
+          <td class="text-slate-600 text-sm">{{ appt.proName }}</td>
+          <td class="text-slate-600 text-sm">{{ appt.categoryName }}</td>
+          <td class="text-slate-600 text-sm">{{ appt.appointmentDate | date:'mediumDate' }}<br><span class="text-slate-400 text-xs">{{ appt.appointmentTime }}</span></td>
+          <td class="text-slate-700 font-medium">{{ appt.estimatedTotal | currency }}</td>
+          <td><p-tag [value]="appt.status" [severity]="statusSeverity(appt.status)"></p-tag></td>
+          <td (click)="$event.stopPropagation()">
+            <button pButton icon="pi pi-eye" severity="secondary" size="small" [text]="true" [rounded]="true" (click)="openDetail(appt)"></button>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr><td colspan="8" class="text-center text-slate-400 py-10">No appointments found</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>
+
+<!-- Detail Dialog -->
+<p-dialog [(visible)]="detailVisible" header="Appointment Details" [modal]="true" [style]="{width: '640px'}" [draggable]="false">
+  @if (detailLoading()) {
+    <div class="space-y-3"><p-skeleton height="2rem"></p-skeleton><p-skeleton height="2rem"></p-skeleton><p-skeleton height="2rem"></p-skeleton></div>
+  } @else if (detail()) {
+    <div class="space-y-4 text-sm">
+      <div class="flex items-center justify-between">
+        <span class="font-mono text-indigo-700 font-semibold text-base">{{ detail()!.bookingRef }}</span>
+        <p-tag [value]="detail()!.status" [severity]="statusSeverity(detail()!.status)"></p-tag>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div><span class="text-slate-500">Customer</span><p class="font-semibold text-slate-800">{{ detail()!.customerName }}</p><p class="text-xs text-slate-500">{{ detail()!.customerEmail }}</p></div>
+        <div><span class="text-slate-500">Professional</span><p class="font-semibold text-slate-800">{{ detail()!.proName }}</p><p class="text-xs text-slate-500">{{ detail()!.proTitle }}</p></div>
+        <div><span class="text-slate-500">Category</span><p class="font-semibold text-slate-800">{{ detail()!.categoryName }}</p></div>
+        <div><span class="text-slate-500">Date &amp; Time</span><p class="font-semibold text-slate-800">{{ detail()!.appointmentDate | date:'mediumDate' }} at {{ detail()!.appointmentTime }}</p></div>
+        <div><span class="text-slate-500">Estimated Total</span><p class="font-semibold text-slate-800">{{ detail()!.estimatedTotal | currency }}</p></div>
+        <div><span class="text-slate-500">Platform Fee</span><p class="font-semibold text-slate-800">{{ detail()!.platformFee | currency }}</p></div>
+        <div class="col-span-2"><span class="text-slate-500">Address</span><p class="font-semibold text-slate-800">{{ detail()!.address || '—' }}</p></div>
+        @if (detail()!.description) {
+          <div class="col-span-2"><span class="text-slate-500">Description</span><p class="text-slate-700 mt-1">{{ detail()!.description }}</p></div>
+        }
+      </div>
+      @if (detail()!.payment) {
+        <p-divider></p-divider>
+        <h3 class="font-semibold text-slate-700">Payment</h3>
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 rounded-lg p-3">
+          <div><span class="text-slate-500">Amount</span><p class="font-semibold text-slate-800">{{ detail()!.payment!.amount | currency }}</p></div>
+          <div><span class="text-slate-500">Method</span><p class="font-semibold text-slate-800">{{ detail()!.payment!.method }}</p></div>
+          <div><span class="text-slate-500">Status</span><p><p-tag [value]="detail()!.payment!.status" [severity]="paymentSeverity(detail()!.payment!.status)"></p-tag></p></div>
+          <div><span class="text-slate-500">Paid At</span><p class="font-semibold text-slate-800">{{ detail()!.payment!.paidAt ? (detail()!.payment!.paidAt | date:'medium') : '—' }}</p></div>
+        </div>
+      }
+      @if (detail()!.reviews.length) {
+        <p-divider></p-divider>
+        <h3 class="font-semibold text-slate-700">Reviews</h3>
+        @for (r of detail()!.reviews; track r.createdAt) {
+          <div class="bg-slate-50 rounded-lg p-3 space-y-1">
+            <div class="flex items-center gap-2">
+              @for (star of [1,2,3,4,5]; track star) {
+                <i class="pi pi-star-fill text-sm" [class.text-amber-400]="star <= r.rating" [class.text-slate-300]="star > r.rating"></i>
+              }
+            </div>
+            <p class="text-slate-700">{{ r.comment }}</p>
+            <p class="text-xs text-slate-500">{{ r.createdAt | date:'mediumDate' }}</p>
+          </div>
+        }
+      }
+    </div>
+  }
+</p-dialog>

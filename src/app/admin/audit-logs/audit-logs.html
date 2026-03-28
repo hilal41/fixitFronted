@@ -1,0 +1,83 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Audit Logs</h1>
+    <p class="text-slate-500 text-sm mt-1">Read-only record of all admin actions</p>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 shadow-sm">
+    <input pInputText [(ngModel)]="filterAction" placeholder="Filter by action…" class="w-48" />
+    <input pInputText [(ngModel)]="filterTargetType" placeholder="Filter by target type…" class="w-48" />
+    <button pButton label="Search" icon="pi pi-search" (click)="page=1; load()"></button>
+    <button pButton label="Reset" icon="pi pi-refresh" severity="secondary" (click)="filterAction=''; filterTargetType=''; page=1; load()"></button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <p-table
+      [value]="logs()"
+      [lazy]="true"
+      [loading]="loading()"
+      [totalRecords]="total()"
+      [paginator]="true"
+      [rows]="pageSize"
+      [rowsPerPageOptions]="[15, 30, 50]"
+      (onLazyLoad)="onPage($any($event))"
+      dataKey="id"
+      styleClass="p-datatable-sm"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Admin</th>
+          <th>Action</th>
+          <th>Target Type</th>
+          <th>Target ID</th>
+          <th>Reason</th>
+          <th>Timestamp</th>
+          <th class="w-16">Info</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-log>
+        <tr class="hover:bg-slate-50">
+          <td class="font-medium text-slate-800">{{ log.adminName }}</td>
+          <td><p-tag [value]="log.action" [severity]="actionSeverity(log.action)"></p-tag></td>
+          <td class="text-slate-600 text-sm">{{ log.targetType }}</td>
+          <td class="font-mono text-xs text-slate-500 truncate max-w-28">{{ log.targetId }}</td>
+          <td class="text-slate-600 text-sm truncate max-w-40">{{ log.reason || '—' }}</td>
+          <td class="text-slate-500 text-sm">{{ log.createdAt | date:'short' }}</td>
+          <td>
+            @if (log.metadataJson) {
+              <button pButton icon="pi pi-info-circle" severity="secondary" size="small" [text]="true" [rounded]="true"
+                (click)="openLog(log)" pTooltip="View metadata"></button>
+            }
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr><td colspan="7" class="text-center text-slate-400 py-10">No audit logs found</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>
+
+<!-- Metadata Dialog -->
+<p-dialog [(visible)]="detailVisible" header="Audit Log Details" [modal]="true" [style]="{width: '560px'}" [draggable]="false">
+  @if (selectedLog()) {
+    <div class="space-y-3 text-sm">
+      <div class="grid grid-cols-2 gap-3">
+        <div><span class="text-slate-500">Admin</span><p class="font-semibold text-slate-800">{{ selectedLog()!.adminName }}</p></div>
+        <div><span class="text-slate-500">Action</span><p><p-tag [value]="selectedLog()!.action" [severity]="actionSeverity(selectedLog()!.action)"></p-tag></p></div>
+        <div><span class="text-slate-500">Target Type</span><p class="font-semibold text-slate-800">{{ selectedLog()!.targetType }}</p></div>
+        <div><span class="text-slate-500">Target ID</span><p class="font-mono text-xs text-slate-700">{{ selectedLog()!.targetId }}</p></div>
+        <div class="col-span-2"><span class="text-slate-500">Reason</span><p class="text-slate-700">{{ selectedLog()!.reason || '—' }}</p></div>
+        <div><span class="text-slate-500">Timestamp</span><p class="font-semibold text-slate-800">{{ selectedLog()!.createdAt | date:'medium' }}</p></div>
+      </div>
+      @if (selectedLog()!.metadataJson) {
+        <div>
+          <span class="text-slate-500">Metadata</span>
+          <pre class="mt-2 bg-slate-900 text-green-400 rounded-lg p-3 text-xs overflow-auto max-h-60 whitespace-pre-wrap">{{ selectedLog()!.metadataJson }}</pre>
+        </div>
+      }
+    </div>
+  }
+</p-dialog>

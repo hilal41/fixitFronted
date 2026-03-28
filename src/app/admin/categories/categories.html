@@ -1,0 +1,86 @@
+<div class="space-y-5">
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-800">Categories</h1>
+      <p class="text-slate-500 text-sm mt-1">Manage service categories available on the platform</p>
+    </div>
+    <button pButton label="Add Category" icon="pi pi-plus" (click)="openAdd()"></button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <p-table
+      [value]="categories()"
+      [loading]="loading()"
+      dataKey="id"
+      styleClass="p-datatable-sm"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th class="w-16">ID</th>
+          <th>Name</th>
+          <th>Icon</th>
+          <th>Status</th>
+          <th class="w-36">Actions</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-cat>
+        <tr class="hover:bg-slate-50">
+          <td class="text-slate-400 text-sm">{{ cat.id }}</td>
+          <td class="font-medium text-slate-800">{{ cat.name }}</td>
+          <td>
+            <div class="flex items-center gap-2">
+              <i class="pi {{ cat.icon }} text-indigo-600"></i>
+              <span class="text-slate-500 text-sm">{{ cat.icon }}</span>
+            </div>
+          </td>
+          <td>
+            <p-tag [value]="cat.isActive ? 'Active' : 'Inactive'"
+              [severity]="cat.isActive ? 'success' : 'secondary'"></p-tag>
+          </td>
+          <td>
+            <div class="flex gap-1">
+              <button pButton icon="pi pi-pencil" severity="info" size="small" [text]="true" [rounded]="true"
+                (click)="openEdit(cat)" pTooltip="Edit"></button>
+              <button pButton [icon]="cat.isActive ? 'pi pi-eye-slash' : 'pi pi-eye'"
+                [severity]="cat.isActive ? 'warn' : 'success'" size="small" [text]="true" [rounded]="true"
+                (click)="toggle(cat)" [pTooltip]="cat.isActive ? 'Deactivate' : 'Activate'"></button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr><td colspan="5" class="text-center text-slate-400 py-10">No categories found</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>
+
+<!-- Add / Edit Dialog -->
+<p-dialog
+  [(visible)]="dialogVisible"
+  [header]="dialogMode === 'add' ? 'Add Category' : 'Edit Category'"
+  [modal]="true"
+  [style]="{width: '420px'}"
+  [draggable]="false"
+>
+  <div class="space-y-4 pt-2">
+    <div class="flex flex-col gap-1.5">
+      <label class="text-sm font-medium text-slate-700">Category Name <span class="text-red-500">*</span></label>
+      <input pInputText [(ngModel)]="formName" placeholder="e.g. Plumbing" class="w-full" />
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label class="text-sm font-medium text-slate-700">Icon class <span class="text-slate-400 font-normal">(PrimeIcon name)</span></label>
+      <div class="flex items-center gap-2">
+        <input pInputText [(ngModel)]="formIcon" placeholder="e.g. pi-wrench" class="flex-1" />
+        @if (formIcon) {
+          <i class="pi {{ formIcon }} text-xl text-indigo-600"></i>
+        }
+      </div>
+    </div>
+  </div>
+  <ng-template pTemplate="footer">
+    <button pButton label="Cancel" severity="secondary" (click)="dialogVisible.set(false)"></button>
+    <button pButton label="Save" icon="pi pi-check" [loading]="saving()" (click)="save()" [disabled]="!formName.trim()"></button>
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,114 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Professionals</h1>
+    <p class="text-slate-500 text-sm mt-1">Manage and verify service professionals</p>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 shadow-sm">
+    <p-select [options]="verifiedOptions" [(ngModel)]="filterVerified" optionLabel="label" optionValue="value" placeholder="Verification" styleClass="w-40"></p-select>
+    <p-select [options]="availableOptions" [(ngModel)]="filterAvailable" optionLabel="label" optionValue="value" placeholder="Availability" styleClass="w-40"></p-select>
+    <button pButton label="Apply" icon="pi pi-filter" (click)="page=1; load()"></button>
+    <button pButton label="Reset" icon="pi pi-refresh" severity="secondary" (click)="filterVerified=null; filterAvailable=null; page=1; load()"></button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <p-table
+      [value]="pros()"
+      [lazy]="true"
+      [loading]="loading()"
+      [totalRecords]="total()"
+      [paginator]="true"
+      [rows]="pageSize"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      (onLazyLoad)="onPage($any($event))"
+      dataKey="id"
+      styleClass="p-datatable-sm"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Title</th>
+          <th>Rating</th>
+          <th>Jobs</th>
+          <th>City</th>
+          <th>Verified</th>
+          <th>Available</th>
+          <th class="w-28">Actions</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-pro>
+        <tr class="hover:bg-slate-50 cursor-pointer" (click)="openDetail(pro)">
+          <td class="font-medium text-slate-800">{{ pro.userName }}</td>
+          <td class="text-slate-600 text-sm">{{ pro.userEmail }}</td>
+          <td class="text-slate-600 text-sm">{{ pro.title }}</td>
+          <td class="text-slate-600">{{ pro.averageRating | number:'1.1-1' }} ★</td>
+          <td class="text-slate-600">{{ pro.totalJobs }}</td>
+          <td class="text-slate-600 text-sm">{{ pro.city || '—' }}</td>
+          <td>
+            <p-tag [value]="pro.isVerified ? 'Verified' : 'Unverified'"
+              [severity]="pro.isVerified ? 'success' : 'warn'"></p-tag>
+          </td>
+          <td>
+            <p-tag [value]="pro.isAvailable ? 'Available' : 'Away'"
+              [severity]="pro.isAvailable ? 'info' : 'secondary'"></p-tag>
+          </td>
+          <td (click)="$event.stopPropagation()">
+            <div class="flex gap-1">
+              @if (!pro.isVerified) {
+                <button pButton icon="pi pi-check-circle" severity="success" size="small" [text]="true" [rounded]="true"
+                  (click)="verify(pro)" pTooltip="Verify"></button>
+              } @else {
+                <button pButton icon="pi pi-times-circle" severity="warn" size="small" [text]="true" [rounded]="true"
+                  (click)="unverify(pro)" pTooltip="Unverify"></button>
+              }
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr><td colspan="9" class="text-center text-slate-400 py-10">No professionals found</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>
+
+<!-- Detail Dialog -->
+<p-dialog [(visible)]="detailVisible" header="Professional Details" [modal]="true" [style]="{width: '640px'}" [draggable]="false">
+  @if (detailLoading()) {
+    <div class="space-y-3"><p-skeleton height="2rem"></p-skeleton><p-skeleton height="2rem"></p-skeleton><p-skeleton height="2rem"></p-skeleton></div>
+  } @else if (detail()) {
+    <div class="space-y-4 text-sm">
+      <div class="grid grid-cols-2 gap-4">
+        <div><span class="text-slate-500">Name</span><p class="font-semibold text-slate-800">{{ detail()!.userName }}</p></div>
+        <div><span class="text-slate-500">Email</span><p class="font-semibold text-slate-800">{{ detail()!.userEmail }}</p></div>
+        <div><span class="text-slate-500">Title</span><p class="font-semibold text-slate-800">{{ detail()!.title }}</p></div>
+        <div><span class="text-slate-500">Rating</span><p class="font-semibold text-slate-800">{{ detail()!.averageRating | number:'1.1-1' }} ★ ({{ detail()!.totalReviews }} reviews)</p></div>
+        <div><span class="text-slate-500">Base Rate</span><p class="font-semibold text-slate-800">{{ detail()!.baseRate | currency }}</p></div>
+        <div><span class="text-slate-500">Rate Type</span><p class="font-semibold text-slate-800">{{ detail()!.rateType }}</p></div>
+        <div><span class="text-slate-500">Experience</span><p class="font-semibold text-slate-800">{{ detail()!.yearsExperience }} yrs</p></div>
+        <div><span class="text-slate-500">City / Area</span><p class="font-semibold text-slate-800">{{ detail()!.city }}{{ detail()!.area ? ', ' + detail()!.area : '' }}</p></div>
+        <div><span class="text-slate-500">Coverage Radius</span><p class="font-semibold text-slate-800">{{ detail()!.coverageRadiusKm }} km</p></div>
+        <div><span class="text-slate-500">Background Checked</span><p class="font-semibold" [class.text-green-600]="detail()!.backgroundChecked">{{ detail()!.backgroundChecked ? 'Yes' : 'No' }}</p></div>
+      </div>
+      @if (detail()!.bio) {
+        <div><span class="text-slate-500">Bio</span><p class="text-slate-700 mt-1">{{ detail()!.bio }}</p></div>
+      }
+      @if (detail()!.categories.length) {
+        <div><span class="text-slate-500">Categories</span><p class="font-semibold text-slate-800">{{ detail()!.categories.join(', ') }}</p></div>
+      }
+      @if (detail()!.services.length) {
+        <p-divider></p-divider>
+        <h3 class="font-semibold text-slate-700">Services</h3>
+        @for (s of detail()!.services; track s.serviceName) {
+          <div class="flex justify-between text-slate-700 bg-slate-50 rounded-lg px-3 py-2">
+            <span>{{ s.serviceName }}</span>
+            <span class="text-slate-500">{{ s.minPrice | currency }} – {{ s.maxPrice | currency }}</span>
+          </div>
+        }
+      }
+    </div>
+  }
+</p-dialog>

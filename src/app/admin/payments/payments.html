@@ -1,0 +1,114 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Payments</h1>
+    <p class="text-slate-500 text-sm mt-1">Track all transactions and revenue</p>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Revenue</p>
+      @if (summaryLoading()) { <p-skeleton height="1.75rem" styleClass="mt-2"></p-skeleton> }
+      @else { <p class="text-2xl font-bold text-emerald-700 mt-1">{{ summary()?.totalRevenue | currency:'USD':'symbol':'1.0-0' }}</p> }
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Platform Fees</p>
+      @if (summaryLoading()) { <p-skeleton height="1.75rem" styleClass="mt-2"></p-skeleton> }
+      @else { <p class="text-2xl font-bold text-indigo-700 mt-1">{{ summary()?.totalPlatformFees | currency:'USD':'symbol':'1.0-0' }}</p> }
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Transactions</p>
+      @if (summaryLoading()) { <p-skeleton height="1.75rem" styleClass="mt-2"></p-skeleton> }
+      @else { <p class="text-2xl font-bold text-slate-800 mt-1">{{ summary()?.totalTransactions | number }}</p> }
+    </div>
+  </div>
+
+  <!-- By Method Breakdown -->
+  @if (!summaryLoading() && summary()?.byMethod?.length) {
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <h2 class="text-sm font-semibold text-slate-700 mb-4">Revenue by Payment Method</h2>
+      <div class="flex flex-wrap gap-4">
+        @for (m of summary()!.byMethod; track m.method) {
+          <div class="flex-1 min-w-32 bg-slate-50 rounded-lg p-4">
+            <p class="text-xs font-medium text-slate-500 uppercase">{{ m.method }}</p>
+            <p class="text-xl font-bold text-slate-800 mt-1">{{ m.total | currency:'USD':'symbol':'1.0-0' }}</p>
+            <p class="text-xs text-slate-500 mt-0.5">{{ m.count }} transactions</p>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Monthly Breakdown -->
+  @if (!summaryLoading() && summary()?.byMonth?.length) {
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <h2 class="text-sm font-semibold text-slate-700 mb-4">Monthly Revenue</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead><tr class="border-b border-slate-200"><th class="text-left py-2 text-slate-500 font-medium">Month</th><th class="text-right py-2 text-slate-500 font-medium">Revenue</th><th class="text-right py-2 text-slate-500 font-medium">Transactions</th></tr></thead>
+          <tbody>
+            @for (m of summary()!.byMonth; track m.month) {
+              <tr class="border-b border-slate-100 hover:bg-slate-50">
+                <td class="py-2 text-slate-700">{{ monthName(m.month) }} {{ m.year }}</td>
+                <td class="py-2 text-right font-semibold text-emerald-700">{{ m.revenue | currency:'USD':'symbol':'1.0-0' }}</td>
+                <td class="py-2 text-right text-slate-600">{{ m.transactions }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- Filters -->
+  <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 shadow-sm">
+    <p-select [options]="statusOptions" [(ngModel)]="filterStatus" optionLabel="label" optionValue="value" placeholder="Status" styleClass="w-40"></p-select>
+    <p-select [options]="methodOptions" [(ngModel)]="filterMethod" optionLabel="label" optionValue="value" placeholder="Method" styleClass="w-44"></p-select>
+    <button pButton label="Apply" icon="pi pi-filter" (click)="page=1; load()"></button>
+    <button pButton label="Reset" icon="pi pi-refresh" severity="secondary" (click)="filterStatus=''; filterMethod=''; page=1; load()"></button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <p-table
+      [value]="payments()"
+      [lazy]="true"
+      [loading]="loading()"
+      [totalRecords]="total()"
+      [paginator]="true"
+      [rows]="pageSize"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      (onLazyLoad)="onPage($any($event))"
+      dataKey="id"
+      styleClass="p-datatable-sm"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Booking Ref</th>
+          <th>Customer</th>
+          <th>Professional</th>
+          <th>Amount</th>
+          <th>Fee</th>
+          <th>Method</th>
+          <th>Status</th>
+          <th>Paid At</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-pay>
+        <tr class="hover:bg-slate-50">
+          <td class="font-mono text-xs text-indigo-700 font-medium">{{ pay.bookingRef }}</td>
+          <td class="font-medium text-slate-800">{{ pay.customerName }}</td>
+          <td class="text-slate-600 text-sm">{{ pay.proName }}</td>
+          <td class="font-semibold text-slate-700">{{ pay.amount | currency }}</td>
+          <td class="text-slate-600 text-sm">{{ pay.platformFee | currency }}</td>
+          <td class="text-slate-600 text-sm">{{ pay.method }}</td>
+          <td><p-tag [value]="pay.status" [severity]="statusSeverity(pay.status)"></p-tag></td>
+          <td class="text-slate-500 text-sm">{{ pay.paidAt ? (pay.paidAt | date:'mediumDate') : '—' }}</td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr><td colspan="8" class="text-center text-slate-400 py-10">No payments found</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>

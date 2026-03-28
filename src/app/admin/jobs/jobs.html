@@ -1,0 +1,102 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Jobs</h1>
+    <p class="text-slate-500 text-sm mt-1">Browse and manage all service job postings</p>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 shadow-sm">
+    <p-select [options]="statusOptions" [(ngModel)]="filterStatus" optionLabel="label" optionValue="value" placeholder="Status" styleClass="w-40"></p-select>
+    <button pButton label="Apply" icon="pi pi-filter" (click)="page=1; load()"></button>
+    <button pButton label="Reset" icon="pi pi-refresh" severity="secondary" (click)="filterStatus=''; page=1; load()"></button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <p-table
+      [value]="jobs()"
+      [lazy]="true"
+      [loading]="loading()"
+      [totalRecords]="total()"
+      [paginator]="true"
+      [rows]="pageSize"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      (onLazyLoad)="onPage($any($event))"
+      dataKey="id"
+      styleClass="p-datatable-sm"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Title</th>
+          <th>Customer</th>
+          <th>Category</th>
+          <th>Budget</th>
+          <th>Urgency</th>
+          <th>Offers</th>
+          <th>Status</th>
+          <th>Posted</th>
+          <th class="w-24">Actions</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-job>
+        <tr class="hover:bg-slate-50 cursor-pointer" (click)="openDetail(job)">
+          <td class="font-medium text-slate-800 max-w-48 truncate">{{ job.title }}</td>
+          <td class="text-slate-600 text-sm">{{ job.customerName }}</td>
+          <td class="text-slate-600 text-sm">{{ job.categoryName }}</td>
+          <td class="text-slate-600 text-sm">{{ job.minBudget | currency:'USD':'symbol':'1.0-0' }} – {{ job.maxBudget | currency:'USD':'symbol':'1.0-0' }}</td>
+          <td><p-tag [value]="job.urgency" [severity]="job.urgency === 'Emergency' ? 'danger' : job.urgency === 'Urgent' ? 'warn' : 'info'"></p-tag></td>
+          <td class="text-slate-600">{{ job.offerCount }}</td>
+          <td><p-tag [value]="job.status" [severity]="statusSeverity(job.status)"></p-tag></td>
+          <td class="text-slate-500 text-sm">{{ job.createdAt | date:'mediumDate' }}</td>
+          <td (click)="$event.stopPropagation()">
+            @if (job.status === 'Open' || job.status === 'InProgress') {
+              <button pButton icon="pi pi-times" severity="danger" size="small" [text]="true" [rounded]="true"
+                (click)="confirmClose(job)" pTooltip="Close Job"></button>
+            }
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr><td colspan="9" class="text-center text-slate-400 py-10">No jobs found</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>
+
+<!-- Detail Dialog -->
+<p-dialog [(visible)]="detailVisible" header="Job Details" [modal]="true" [style]="{width: '680px'}" [draggable]="false">
+  @if (detailLoading()) {
+    <div class="space-y-3"><p-skeleton height="2rem"></p-skeleton><p-skeleton height="2rem"></p-skeleton><p-skeleton height="4rem"></p-skeleton></div>
+  } @else if (detail()) {
+    <div class="space-y-4 text-sm">
+      <div class="grid grid-cols-2 gap-4">
+        <div class="col-span-2"><span class="text-slate-500">Title</span><p class="font-semibold text-slate-800 text-base">{{ detail()!.title }}</p></div>
+        <div><span class="text-slate-500">Customer</span><p class="font-semibold text-slate-800">{{ detail()!.customerName }}</p></div>
+        <div><span class="text-slate-500">Category</span><p class="font-semibold text-slate-800">{{ detail()!.categoryName }}</p></div>
+        <div><span class="text-slate-500">Budget</span><p class="font-semibold text-slate-800">{{ detail()!.minBudget | currency }} – {{ detail()!.maxBudget | currency }}</p></div>
+        <div><span class="text-slate-500">Urgency</span><p class="font-semibold text-slate-800">{{ detail()!.urgency }}</p></div>
+        <div><span class="text-slate-500">Status</span><p><p-tag [value]="detail()!.status" [severity]="statusSeverity(detail()!.status)"></p-tag></p></div>
+        <div><span class="text-slate-500">City</span><p class="font-semibold text-slate-800">{{ detail()!.city }}</p></div>
+        <div class="col-span-2"><span class="text-slate-500">Address</span><p class="font-semibold text-slate-800">{{ detail()!.address || '—' }}</p></div>
+        <div class="col-span-2"><span class="text-slate-500">Description</span><p class="text-slate-700 mt-1 leading-relaxed">{{ detail()!.description }}</p></div>
+      </div>
+      @if (detail()!.offers.length) {
+        <p-divider></p-divider>
+        <h3 class="font-semibold text-slate-700">Offers ({{ detail()!.offers.length }})</h3>
+        @for (offer of detail()!.offers; track offer.id) {
+          <div class="bg-slate-50 rounded-lg p-3 space-y-1">
+            <div class="flex justify-between">
+              <span class="font-medium text-slate-800">{{ offer.proName }}</span>
+              <span class="font-semibold text-indigo-700">{{ offer.price | currency }}</span>
+            </div>
+            <p class="text-slate-600 text-xs">{{ offer.message }}</p>
+            <div class="flex gap-3 text-xs text-slate-500">
+              <span>Duration: {{ offer.estimatedDuration }}</span>
+              <p-tag [value]="offer.status" size="small"></p-tag>
+            </div>
+          </div>
+        }
+      }
+    </div>
+  }
+</p-dialog>
